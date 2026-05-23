@@ -1,0 +1,495 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Wanderlust — Plan Your Trip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'planner/style.css' %}">
+</head>
+<body>
+<!-- ═══ Navbar ═══ -->
+<nav class="navbar">
+  <a href="/" class="nav-brand">
+    <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10A15.3 15.3 0 0112 2z"/></svg></span>
+    Wanderlust
+  </a>
+  <div class="nav-actions">
+    <span class="nav-user">Hi, <strong id="usernameDisplay">Guest</strong></span>
+    <button class="btn-icon" id="themeToggle" title="Toggle theme">☀️</button>
+    <button class="btn-icon" id="sidebarToggle" title="Toggle sidebar" style="display:none">☰</button>
+    <button class="btn-nav danger" id="logoutButton" style="display:none">Log out</button>
+  </div>
+</nav>
+
+<div class="app">
+<!-- ═══ Sidebar ═══ -->
+<aside class="sidebar" id="sidebar">
+  <div class="sb-section">
+    <div class="sb-title">Trip Details</div>
+    <div class="sb-group"><label>From</label>
+      <div class="ac-wrap" id="sourceWrap">
+        <span class="ac-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg></span>
+        <input class="sb-input has-icon" id="source" placeholder="Search city or airport" autocomplete="off">
+        <div class="ac-spin"></div>
+        <button class="ac-clear" type="button" onclick="clearAC('source')">&times;</button>
+        <div class="ac-drop" id="sourceDrop"></div>
+      </div>
+    </div>
+    <div class="sb-group"><label>Destination</label>
+      <div class="ac-wrap" id="destWrap">
+        <span class="ac-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3"/><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg></span>
+        <input class="sb-input has-icon" id="destination" placeholder="Search city or airport" autocomplete="off">
+        <div class="ac-spin"></div>
+        <button class="ac-clear" type="button" onclick="clearAC('destination')">&times;</button>
+        <div class="ac-drop" id="destDrop"></div>
+      </div>
+    </div>
+    <div class="sb-group"><label>Duration (days)</label><input class="sb-input" id="duration" type="number" value="5" min="1"></div>
+    <div class="sb-group"><label>Currency</label>
+      <select class="sb-input" id="currency" onchange="updateBudget()"><option value="₹">₹ INR</option><option value="$">$ USD</option><option value="€">€ EUR</option><option value="£">£ GBP</option></select>
+    </div>
+    <div class="sb-group"><label>Budget</label>
+      <input type="range" class="sb-range" id="budget" min="10000" max="1000000" step="10000" value="50000" oninput="updateBudget()">
+      <div class="sb-range-val" id="budgetLabel">₹ 50,000</div>
+    </div>
+  </div>
+  <div class="sb-section">
+    <div class="sb-title">Travel Style</div>
+    <div class="tags" id="styleTags">
+      <span class="tag on" onclick="toggleTag(this)">Culture</span>
+      <span class="tag on" onclick="toggleTag(this)">Nature</span>
+      <span class="tag" onclick="toggleTag(this)">Adventure</span>
+      <span class="tag" onclick="toggleTag(this)">Relaxation</span>
+      <span class="tag" onclick="toggleTag(this)">Foodie</span>
+      <span class="tag" onclick="toggleTag(this)">History</span>
+      <span class="tag" onclick="toggleTag(this)">Nightlife</span>
+    </div>
+  </div>
+  <div class="sb-section">
+    <div class="sb-title">Checklist</div>
+    <div class="checklist" id="checklist">
+      <label><input type="checkbox"> Passport</label>
+      <label><input type="checkbox"> Tickets</label>
+      <label><input type="checkbox"> Charger</label>
+      <label><input type="checkbox"> Sunscreen</label>
+      <label><input type="checkbox"> Medications</label>
+    </div>
+  </div>
+  <button class="btn-gen" id="generateButton" onclick="generatePlan()">✨ Generate Plan</button>
+</aside>
+
+<!-- ═══ Main ═══ -->
+<main class="main" id="mainContent">
+  <!-- Welcome State -->
+  <div id="welcomeState" class="welcome anim-1">
+    <h1>Where to next?</h1>
+    <p>Fill in your trip details and let AI craft the perfect itinerary for you.</p>
+    <div class="welcome-features">
+      <div class="feature-card"><div class="emoji">🗺️</div><h3>Smart Itineraries</h3><p>AI-powered daily plans</p></div>
+      <div class="feature-card"><div class="emoji">💰</div><h3>Budget Aware</h3><p>Tailored to your spending</p></div>
+      <div class="feature-card"><div class="emoji">🔗</div><h3>Live Booking</h3><p>Real links to book</p></div>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div id="loadingState" class="hidden">
+    <div class="skeleton anim-1"><div class="skel-line h20 w60"></div><div class="skel-line w80"></div><div class="skel-line"></div><div class="skel-line w40"></div></div>
+    <div class="skeleton anim-2"><div class="skel-line w80"></div><div class="skel-line"></div><div class="skel-line w60"></div></div>
+    <div class="skeleton anim-3"><div class="skel-line w40"></div><div class="skel-line w80"></div><div class="skel-line"></div></div>
+    <p style="text-align:center;color:var(--text-3);font-size:13px;margin-top:12px;animation:pulse 1.5s infinite">Crafting your perfect itinerary...</p>
+  </div>
+
+  <!-- Results State -->
+  <div id="resultsState" class="hidden">
+    <div class="itinerary">
+      <div class="itin-header"><h2 id="resultTitle">Your Travel Plan</h2><p id="resultMeta"></p></div>
+      <div class="itin-content" id="outputPlan"></div>
+    </div>
+
+    <div class="actions-bar">
+      <button class="qa-btn" onclick="downloadPlan()">📄 Download PDF</button>
+      <button class="qa-btn" onclick="speakText()">🔊 Read Aloud</button>
+      <button class="qa-btn" onclick="stopSpeaking()">⏹ Stop</button>
+    </div>
+
+    <div id="bookingLinksContainer" class="booking-section hidden"></div>
+    <div id="livePricesContainer" class="prices-section hidden"></div>
+
+    <div class="qa-section">
+      <label>💬 Ask about your trip</label>
+      <div class="qa-input-row">
+        <input class="qa-input" id="travelQuestion" placeholder="e.g. What are the best local markets?" list="suggestions">
+        <datalist id="suggestions">
+          <option value="What are the must-see places?">
+          <option value="What local food should I try?">
+          <option value="Is it safe to travel there now?">
+          <option value="How to get around?">
+        </datalist>
+      </div>
+      <div class="qa-actions">
+        <button class="qa-btn" onclick="startListening()">🎙️ Speak</button>
+        <button class="qa-btn primary" onclick="askQuestion()">Ask AI</button>
+      </div>
+    </div>
+  </div>
+</main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script>
+const API='/api', PLAN='/planner';
+const synth=window.speechSynthesis;
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const recog=SR?new SR():null;
+if(recog){recog.continuous=false;recog.lang='en-US'}
+
+// ── Auth ──
+async function checkAuth(){
+  const t=localStorage.getItem('authToken');
+  if(!t)return;
+  try{
+    const r=await fetch(`${API}/profile/`,{headers:{'Authorization':`Token ${t}`}});
+    if(r.ok){const d=await r.json();document.getElementById('usernameDisplay').textContent=d.full_name||d.email;document.getElementById('logoutButton').style.display='inline-flex'}
+    else{localStorage.removeItem('authToken')}
+  }catch(e){localStorage.removeItem('authToken')}
+}
+
+document.getElementById('logoutButton').addEventListener('click',async()=>{
+  const t=localStorage.getItem('authToken');
+  if(t){try{await fetch(`${API}/logout/`,{method:'POST',headers:{'Authorization':`Token ${t}`}})}catch(e){}
+  localStorage.removeItem('authToken');window.location.href='/'}
+});
+
+// ── Theme ──
+let dark=localStorage.getItem('theme')==='dark';
+function applyTheme(){document.body.setAttribute('data-theme',dark?'dark':'');document.getElementById('themeToggle').textContent=dark?'🌙':'☀️';localStorage.setItem('theme',dark?'dark':'light')}
+document.getElementById('themeToggle').addEventListener('click',()=>{dark=!dark;applyTheme()});
+applyTheme();
+
+// ── Sidebar Toggle (mobile) ──
+const mql=window.matchMedia('(max-width:768px)');
+function checkMobile(){document.getElementById('sidebarToggle').style.display=mql.matches?'flex':'none'}
+mql.addEventListener('change',checkMobile);checkMobile();
+document.getElementById('sidebarToggle').addEventListener('click',()=>{document.getElementById('sidebar').classList.toggle('open')});
+
+// ── Budget & Tags ──
+function updateBudget(){
+  const v=parseInt(document.getElementById('budget').value).toLocaleString('en-IN');
+  const c=document.getElementById('currency').value;
+  document.getElementById('budgetLabel').textContent=`${c} ${v}`;
+}
+function toggleTag(el){el.classList.toggle('on')}
+function getStyles(){return Array.from(document.querySelectorAll('.tag.on')).map(t=>t.textContent).join(', ')}
+
+// ── Checklist persistence ──
+function saveChecklist(){
+  const states={};document.querySelectorAll('#checklist input').forEach(cb=>{states[cb.parentElement.textContent.trim()]=cb.checked});
+  localStorage.setItem('checklist',JSON.stringify(states));
+}
+function loadChecklist(){
+  const s=JSON.parse(localStorage.getItem('checklist')||'{}');
+  document.querySelectorAll('#checklist input').forEach(cb=>{const n=cb.parentElement.textContent.trim();if(s[n])cb.checked=s[n]});
+}
+document.querySelectorAll('#checklist input').forEach(cb=>cb.addEventListener('change',saveChecklist));
+
+// ── Plan Generation ──
+async function generatePlan(){
+  const dest=document.getElementById('destination').value.trim();
+  if(!dest){alert('Please enter a destination.');return}
+  const token=localStorage.getItem('authToken');
+  if(!token){alert('Please log in first.');window.location.href='/';return}
+
+  const btn=document.getElementById('generateButton');
+  btn.disabled=true;btn.innerHTML='<span class="spin"></span> Generating...';
+  document.getElementById('welcomeState').classList.add('hidden');
+  document.getElementById('resultsState').classList.add('hidden');
+  document.getElementById('loadingState').classList.remove('hidden');
+
+  try{
+    const r=await fetch(`${PLAN}/generate-plan/`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Token ${token}`},
+      body:JSON.stringify({source:document.getElementById('source').value.trim(),destination:dest,duration:document.getElementById('duration').value,budget:document.getElementById('budgetLabel').textContent,styles:getStyles()})
+    });
+    if(!r.ok){if(r.status===401){localStorage.removeItem('authToken');window.location.href='/'}throw new Error(await r.text())}
+    const data=await r.json();
+
+    document.getElementById('resultTitle').textContent=`Trip to ${dest}`;
+    document.getElementById('resultMeta').textContent=`${document.getElementById('duration').value} days · ${document.getElementById('budgetLabel').textContent} · ${getStyles()}`;
+    renderPlan(data.plan||'');
+    if(data.links)renderBookingLinks(data.links);
+    if(data.live_data)renderLivePrices(data.live_data);
+
+    document.getElementById('loadingState').classList.add('hidden');
+    document.getElementById('resultsState').classList.remove('hidden');
+  }catch(e){
+    console.error(e);
+    document.getElementById('loadingState').classList.add('hidden');
+    document.getElementById('welcomeState').classList.remove('hidden');
+    alert('Failed to generate plan: '+e.message);
+  }finally{btn.disabled=false;btn.innerHTML='✨ Generate Plan'}
+}
+
+// ── Render Plan ──
+function renderPlan(text){
+  const el=document.getElementById('outputPlan');el.innerHTML='';
+  if(!text){el.innerHTML='<p>No plan generated.</p>';return}
+  const lines=text.split('\n');let ul=null;
+  lines.forEach(line=>{
+    const t=line.trim();if(!t)return;
+    if(t.match(/^Day \d+:/i)){if(ul){el.appendChild(ul);ul=null}const h=document.createElement('h3');h.textContent=t;el.appendChild(h)}
+    else if(t.match(/^(Assumptions|Budget Breakdown|Important|Things to do)/i)){if(ul){el.appendChild(ul);ul=null}const h=document.createElement('h4');h.textContent=t;el.appendChild(h)}
+    else if(t.startsWith('*')||t.startsWith('-')){if(!ul)ul=document.createElement('ul');const li=document.createElement('li');li.innerHTML=t.replace(/^[\*\-]\s*/,'').replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');ul.appendChild(li)}
+    else{if(ul){el.appendChild(ul);ul=null}const p=document.createElement('p');p.innerHTML=t.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>');el.appendChild(p)}
+  });
+  if(ul)el.appendChild(ul);
+}
+
+// ── Booking Links ──
+function renderBookingLinks(links){
+  const c=document.getElementById('bookingLinksContainer');c.innerHTML='';
+  if(!links||!Object.keys(links).length){c.classList.add('hidden');return}
+  let h='<div class="section-title">🔗 Booking Links</div><div class="booking-grid">';
+  for(const cat in links){h+=`<div class="booking-cat"><h4>${cat}</h4><div class="links">`;
+    for(const site in links[cat])h+=`<a href="${links[cat][site]}" target="_blank" class="link">${site}</a>`;
+    h+='</div></div>'}
+  h+='</div>';c.innerHTML=h;c.classList.remove('hidden');
+}
+
+// ── Live Prices ──
+function renderLivePrices(data){
+  const c=document.getElementById('livePricesContainer');c.innerHTML='';
+  const hasData=Object.values(data).some(arr=>arr.length>0);
+  if(!hasData){c.classList.add('hidden');return}
+  let h='<div class="section-title">💰 Live Prices</div><div class="price-grid">';
+  for(const cat in data){data[cat].forEach(item=>{
+    h+=`<div class="price-card"><h4>${item.title||item.name||'Deal'}</h4><div class="price">${item.price||'Check price'}</div><a href="${item.link||item.url||'#'}" target="_blank">View deal →</a></div>`})}
+  h+='</div>';c.innerHTML=h;c.classList.remove('hidden');
+}
+
+// ── Q&A ──
+async function askQuestion(){
+  const q=document.getElementById('travelQuestion').value.trim();
+  const plan=document.getElementById('outputPlan').textContent;
+  if(!q){alert('Please type a question.');return}
+  if(!plan||plan==='No plan generated.'){alert('Generate a plan first.');return}
+  const token=localStorage.getItem('authToken');
+  if(!token){alert('Please log in.');return}
+  try{
+    const r=await fetch(`${PLAN}/ask-question/`,{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Token ${token}`},
+      body:JSON.stringify({question:q,plan:plan})});
+    const data=await r.json();
+    const answer=data.answer||'No answer found.';
+    const box=document.createElement('div');box.style.cssText='margin-top:16px;padding:16px;border-radius:10px;background:var(--accent-s);border:1px solid var(--border)';
+    box.innerHTML=`<strong style="color:var(--accent)">Q: ${q}</strong><p style="margin-top:8px;color:var(--text-2)">${answer}</p>`;
+    document.querySelector('.qa-section').appendChild(box);
+    document.getElementById('travelQuestion').value='';
+  }catch(e){alert('Error: '+e.message)}
+}
+
+// ── Speech ──
+function speakText(){const t=document.getElementById('outputPlan').textContent;if(!t)return;synth.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';synth.speak(u)}
+function stopSpeaking(){synth.cancel()}
+function startListening(){
+  if(!recog){alert('Speech recognition not supported.');return}
+  document.getElementById('travelQuestion').value='Listening...';
+  recog.start();
+  recog.onresult=e=>{document.getElementById('travelQuestion').value=e.results[0][0].transcript};
+  recog.onerror=()=>{document.getElementById('travelQuestion').value=''};
+  recog.onend=()=>{if(document.getElementById('travelQuestion').value==='Listening...')document.getElementById('travelQuestion').value=''}
+}
+
+// ── PDF Download ──
+function downloadPlan(){
+  const t=document.getElementById('outputPlan').textContent;
+  if(!t){alert('No plan to download.');return}
+  const{jsPDF}=window.jspdf;const doc=new jsPDF();
+  doc.setFont('helvetica');doc.setFontSize(11);
+  doc.text(doc.splitTextToSize(t,180),10,20);doc.save('travel_plan.pdf');
+}
+
+// ═══════════════════════════════════════════════════════
+// AUTOCOMPLETE — Photon API (OpenStreetMap)
+// ═══════════════════════════════════════════════════════
+const AC_API = 'https://photon.komoot.io/api/';
+const RECENTS_KEY = 'wanderlust_recent_locations';
+const acState = {};
+
+function initAC(inputId, dropId, wrapId) {
+  const input = document.getElementById(inputId);
+  const drop = document.getElementById(dropId);
+  const wrap = document.getElementById(wrapId);
+  const state = { timer: null, idx: -1, items: [], validated: false, selected: '' };
+  acState[inputId] = state;
+
+  input.addEventListener('input', () => {
+    state.validated = false;
+    input.classList.remove('ac-validated');
+    const q = input.value.trim();
+    wrap.classList.toggle('has-val', q.length > 0);
+    clearTimeout(state.timer);
+    if (q.length < 2) { closeDrop(drop); return; }
+    state.timer = setTimeout(() => fetchPlaces(q, drop, wrap, state, inputId), 300);
+  });
+
+  input.addEventListener('focus', () => {
+    const q = input.value.trim();
+    if (q.length >= 2 && state.items.length) { drop.classList.add('open'); }
+    else if (q.length < 2) { showRecents(drop, input, state, inputId); }
+  });
+
+  input.addEventListener('keydown', (e) => {
+    const open = drop.classList.contains('open');
+    if (!open) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); navigate(drop, state, 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); navigate(drop, state, -1); }
+    else if (e.key === 'Enter') { e.preventDefault(); selectActive(drop, input, state, inputId); }
+    else if (e.key === 'Escape') { closeDrop(drop); }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!wrap.contains(e.target)) closeDrop(drop);
+  });
+}
+
+async function fetchPlaces(q, drop, wrap, state, inputId) {
+  wrap.classList.add('loading');
+  try {
+    const r = await fetch(`${AC_API}?q=${encodeURIComponent(q)}&limit=7&lang=en`);
+    const data = await r.json();
+    const features = (data.features || []).filter(f => {
+      const t = f.properties.osm_value;
+      return ['city','town','village','suburb','state','country','airport','aerodrome','hamlet','municipality','administrative'].includes(t)
+        || ['city','town','village','state','country','administrative'].includes(f.properties.type);
+    });
+    state.items = features;
+    state.idx = -1;
+    renderDrop(features, q, drop, inputId, state);
+  } catch (e) {
+    drop.innerHTML = '<div class="ac-empty">Search unavailable</div>';
+    drop.classList.add('open');
+  } finally { wrap.classList.remove('loading'); }
+}
+
+function renderDrop(features, q, drop, inputId, state) {
+  if (!features.length) {
+    drop.innerHTML = '<div class="ac-empty">No places found</div>';
+    drop.classList.add('open'); return;
+  }
+  const qLow = q.toLowerCase();
+  let html = '';
+  features.forEach((f, i) => {
+    const p = f.properties;
+    const name = p.name || p.city || '';
+    const parts = [p.state, p.country].filter(Boolean);
+    const detail = parts.join(', ');
+    const type = getPlaceType(p);
+    const icon = getPlaceIcon(type);
+    const highlighted = highlightMatch(name, qLow);
+    html += `<div class="ac-item" data-idx="${i}" onclick="pickAC('${inputId}',${i})">`
+      + `<div class="ac-item-icon">${icon}</div>`
+      + `<div class="ac-item-text"><div class="ac-name">${highlighted}</div><div class="ac-detail">${detail}</div></div>`
+      + `<span class="ac-badge">${type}</span></div>`;
+  });
+  drop.innerHTML = html;
+  drop.classList.add('open');
+}
+
+function getPlaceType(p) {
+  const v = (p.osm_value || p.type || '').toLowerCase();
+  if (v.includes('airport') || v.includes('aerodrome')) return 'Airport';
+  if (v === 'country') return 'Country';
+  if (v === 'state' || v === 'administrative') return 'State';
+  if (v === 'city' || v === 'municipality') return 'City';
+  if (v === 'town') return 'Town';
+  return 'Place';
+}
+
+function getPlaceIcon(type) {
+  const icons = { Airport: '✈️', Country: '🌍', State: '🏛️', City: '🏙️', Town: '🏘️', Place: '📍' };
+  return icons[type] || '📍';
+}
+
+function highlightMatch(text, q) {
+  if (!q) return text;
+  const idx = text.toLowerCase().indexOf(q);
+  if (idx === -1) return text;
+  return text.slice(0, idx) + '<mark>' + text.slice(idx, idx + q.length) + '</mark>' + text.slice(idx + q.length);
+}
+
+function navigate(drop, state, dir) {
+  const items = drop.querySelectorAll('.ac-item');
+  if (!items.length) return;
+  items.forEach(it => it.classList.remove('active'));
+  state.idx = Math.max(-1, Math.min(items.length - 1, state.idx + dir));
+  if (state.idx >= 0) { items[state.idx].classList.add('active'); items[state.idx].scrollIntoView({ block: 'nearest' }); }
+}
+
+function selectActive(drop, input, state, inputId) {
+  if (state.idx >= 0 && state.idx < state.items.length) pickAC(inputId, state.idx);
+  else closeDrop(drop);
+}
+
+function pickAC(inputId, idx) {
+  const state = acState[inputId];
+  const f = state.items[idx];
+  if (!f) return;
+  const p = f.properties;
+  const name = p.name || p.city || '';
+  const parts = [name, p.state, p.country].filter(Boolean);
+  const fullName = parts.join(', ');
+  const input = document.getElementById(inputId);
+  input.value = fullName;
+  state.validated = true;
+  state.selected = fullName;
+  input.classList.add('ac-validated');
+  const wrap = input.closest('.ac-wrap');
+  wrap.classList.add('has-val');
+  closeDrop(wrap.querySelector('.ac-drop'));
+  saveRecent(fullName);
+}
+
+function clearAC(inputId) {
+  const input = document.getElementById(inputId);
+  const state = acState[inputId];
+  input.value = ''; state.validated = false; state.selected = '';
+  input.classList.remove('ac-validated');
+  input.closest('.ac-wrap').classList.remove('has-val');
+  input.focus();
+}
+
+function closeDrop(drop) { drop.classList.remove('open'); }
+
+function showRecents(drop, input, state, inputId) {
+  const recents = JSON.parse(localStorage.getItem(RECENTS_KEY) || '[]');
+  const popular = ['Paris, France','Tokyo, Japan','Goa, India','Bali, Indonesia','London, United Kingdom','New York, USA','Dubai, UAE','Rome, Italy'];
+  let html = '';
+  if (recents.length) {
+    html += '<div class="ac-section">Recent</div>';
+    recents.slice(0, 4).forEach(r => {
+      html += `<div class="ac-item" onclick="document.getElementById('${inputId}').value='${r}';acState['${inputId}'].validated=true;acState['${inputId}'].selected='${r}';document.getElementById('${inputId}').classList.add('ac-validated');document.getElementById('${inputId}').closest('.ac-wrap').classList.add('has-val');closeDrop(this.closest('.ac-drop'))">`
+        + `<div class="ac-item-icon">🕐</div><div class="ac-item-text"><div class="ac-name">${r}</div></div></div>`;
+    });
+  }
+  html += '<div class="ac-section">Popular Destinations</div>';
+  popular.slice(0, 4).forEach(p => {
+    html += `<div class="ac-item" onclick="document.getElementById('${inputId}').value='${p}';acState['${inputId}'].validated=true;acState['${inputId}'].selected='${p}';document.getElementById('${inputId}').classList.add('ac-validated');document.getElementById('${inputId}').closest('.ac-wrap').classList.add('has-val');closeDrop(this.closest('.ac-drop'))">`
+      + `<div class="ac-item-icon">🔥</div><div class="ac-item-text"><div class="ac-name">${p}</div></div></div>`;
+  });
+  if (html) { drop.innerHTML = html; drop.classList.add('open'); }
+}
+
+function saveRecent(name) {
+  let r = JSON.parse(localStorage.getItem(RECENTS_KEY) || '[]');
+  r = r.filter(x => x !== name);
+  r.unshift(name);
+  localStorage.setItem(RECENTS_KEY, JSON.stringify(r.slice(0, 8)));
+}
+
+initAC('source', 'sourceDrop', 'sourceWrap');
+initAC('destination', 'destDrop', 'destWrap');
+
+// ── Init ──
+document.addEventListener('DOMContentLoaded',()=>{checkAuth();loadChecklist();updateBudget()});
+</script>
+</body>
+</html>
